@@ -1,13 +1,17 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Mail\BorrowResultMail; // <--- เพิ่มบรรทัดนี้
-use App\Mail\BorrowRequestedMail;
-use App\Models\{Borrowing, Equipment};
+use App\Mail\BorrowRequestedMail; // <--- เพิ่มบรรทัดนี้
+use App\Mail\BorrowResultMail;
+use App\Models\Borrowing;
+use App\Models\Equipment;
 use App\Services\BorrowingPdfService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
-use Illuminate\Support\Facades\{DB, Mail, Storage};
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 
 class BorrowingController extends Controller
 {
@@ -20,11 +24,11 @@ class BorrowingController extends Controller
 
         $data = $request->validate([
             'start_at' => 'required|date|after_or_equal:today',
-            'end_at'   => 'required|date|after:start_at',
-            'purpose'  => 'required|string|max:1000',
+            'end_at' => 'required|date|after:start_at',
+            'purpose' => 'required|string|max:1000',
         ]);
         $data['start_at'] = Carbon::parse($data['start_at']);
-        $data['end_at']   = Carbon::parse($data['end_at']);
+        $data['end_at'] = Carbon::parse($data['end_at']);
 
         if ($equipment->hasOverlap($data['start_at'], $data['end_at'])) {
             return back()->withInput()->with('error', 'ช่วงเวลานี้มีผู้ยืมหรือจองแล้ว กรุณาเลือกช่วงเวลาอื่น');
@@ -33,12 +37,16 @@ class BorrowingController extends Controller
         $borrowing = DB::transaction(function () use ($equipment, $data) {
             $b = $equipment->borrowings()->create($data + ['user_id' => auth()->id(), 'status' => 'pending']);
             $b->update(['borrow_no' => sprintf('BR-%d-%05d', now()->year + 543, $b->id)]);
+
             return $b;
         });
 
-        $this->notifyAdmins($borrowing);
+        $mailSent = $this->notifyAdmins($borrowing);
+        $notice = $mailSent
+            ? "ส่งคำขอยืมเลขที่ {$borrowing->borrow_no} แล้ว กรุณารอผู้รับผิดชอบอนุมัติ"
+            : "บันทึกคำขอยืมเลขที่ {$borrowing->borrow_no} แล้ว แต่ส่งอีเมลแจ้งผู้รับผิดชอบไม่สำเร็จ";
 
-        return back()->with('success', "ส่งคำขอยืมเลขที่ {$borrowing->borrow_no} แล้ว กรุณารอผู้รับผิดชอบอนุมัติ");
+        return back()->with($mailSent ? 'success' : 'error', $notice);
     }
 
     // 2) อนุมัติ → สร้าง PDF
@@ -47,7 +55,9 @@ class BorrowingController extends Controller
         $equipment = $borrowing->equipment;
         $this->authorizeLab($equipment->lab_id);
 
-        if ($borrowing->status !== 'pending') return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
+        if ($borrowing->status !== 'pending') {
+            return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
+        }
         if ($equipment->hasOverlap($borrowing->start_at, $borrowing->end_at, $borrowing->id)) {
             return back()->with('error', 'ช่วงเวลานี้ชนกับรายการที่อนุมัติแล้ว');
         }
@@ -56,16 +66,22 @@ class BorrowingController extends Controller
         $borrowing->update(['pdf_path' => $pdf->generate($borrowing)]);
         $equipment->refreshLoanStatus();
 
-        $this->notifyBorrower($borrowing); // <--- เพิ่มบรรทัดนี้เพื่อส่งอีเมลแจ้งผล
+        $mailSent = $this->notifyBorrower($borrowing); // <--- เพิ่มบรรทัดนี้เพื่อส่งอีเมลแจ้งผล
 
-        return back()->with('success', "อนุมัติ {$borrowing->borrow_no} แล้ว และสร้างแบบฟอร์ม PDF เรียบร้อย")
-                     ->with('pdf_url', route('borrowings.pdf', $borrowing));
+        $notice = $mailSent
+            ? "อนุมัติ {$borrowing->borrow_no} แล้ว และสร้างแบบฟอร์ม PDF เรียบร้อย"
+            : "อนุมัติ {$borrowing->borrow_no} และสร้าง PDF เรียบร้อยแล้ว แต่ส่งอีเมลแจ้งผลไม่สำเร็จ";
+
+        return back()->with($mailSent ? 'success' : 'error', $notice)
+            ->with('pdf_url', route('borrowings.pdf', $borrowing));
     }
 
     public function reject(Request $request, Borrowing $borrowing)
     {
         $this->authorizeLab($borrowing->equipment->lab_id);
-        if ($borrowing->status !== 'pending') return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
+        if ($borrowing->status !== 'pending') {
+            return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
+        }
 
         $borrowing->update([
             'status' => 'rejected',
@@ -74,19 +90,26 @@ class BorrowingController extends Controller
             'approved_at' => now(),
         ]);
 
-        $this->notifyBorrower($borrowing); // <--- เพิ่มบรรทัดนี้เพื่อส่งอีเมลแจ้งผล
+        $mailSent = $this->notifyBorrower($borrowing); // <--- เพิ่มบรรทัดนี้เพื่อส่งอีเมลแจ้งผล
 
-        return back()->with('success', "ไม่อนุมัติ {$borrowing->borrow_no} แล้ว");
+        $notice = $mailSent
+            ? "ไม่อนุมัติ {$borrowing->borrow_no} แล้ว"
+            : "บันทึกการไม่อนุมัติ {$borrowing->borrow_no} แล้ว แต่ส่งอีเมลแจ้งผลไม่สำเร็จ";
+
+        return back()->with($mailSent ? 'success' : 'error', $notice);
     }
 
     // 3) รับของ
     public function pickup(Borrowing $borrowing)
     {
         $this->authorizeLab($borrowing->equipment->lab_id);
-        if ($borrowing->status !== 'approved') return back()->with('error', 'รายการนี้ยังไม่ได้รับการอนุมัติ');
+        if ($borrowing->status !== 'approved') {
+            return back()->with('error', 'รายการนี้ยังไม่ได้รับการอนุมัติ');
+        }
 
         $borrowing->update(['status' => 'borrowed', 'picked_up_at' => now(), 'handed_over_by' => auth()->id()]);
         $borrowing->equipment->refreshLoanStatus();
+
         return back()->with('success', "บันทึกการรับของ {$borrowing->borrow_no} แล้ว");
     }
 
@@ -95,11 +118,13 @@ class BorrowingController extends Controller
     {
         $equipment = $borrowing->equipment;
         $this->authorizeLab($equipment->lab_id);
-        if ($borrowing->status !== 'borrowed') return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะกำลังยืม');
+        if ($borrowing->status !== 'borrowed') {
+            return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะกำลังยืม');
+        }
 
         $data = $request->validate([
             'return_condition' => 'required|in:normal,damaged',
-            'return_note'      => 'nullable|string|max:1000',
+            'return_note' => 'nullable|string|max:1000',
         ]);
 
         $borrowing->update($data + [
@@ -109,8 +134,8 @@ class BorrowingController extends Controller
         if ($data['return_condition'] === 'damaged') {
             $equipment->repairs()->create([
                 'report_date' => today(),
-                'issue'       => "ชำรุดจากการยืม {$borrowing->borrow_no}: " . ($data['return_note'] ?? '-'),
-                'status'      => 'reported',
+                'issue' => "ชำรุดจากการยืม {$borrowing->borrow_no}: ".($data['return_note'] ?? '-'),
+                'status' => 'reported',
                 'recorded_by' => auth()->id(),
             ]);
             $equipment->update(['status' => 'repair']);
@@ -125,14 +150,18 @@ class BorrowingController extends Controller
     {
         $borrowings = Borrowing::with('equipment.lab')
             ->where('user_id', auth()->id())->latest()->paginate(20);
+
         return view('borrowings.mine', compact('borrowings'));
     }
 
     public function cancel(Borrowing $borrowing)
     {
         abort_unless($borrowing->user->is(auth()->user()), 403);
-        if ($borrowing->status !== 'pending') return back()->with('error', 'ยกเลิกได้เฉพาะรายการที่รออนุมัติ');
+        if ($borrowing->status !== 'pending') {
+            return back()->with('error', 'ยกเลิกได้เฉพาะรายการที่รออนุมัติ');
+        }
         $borrowing->update(['status' => 'cancelled']);
+
         return back()->with('success', 'ยกเลิกคำขอแล้ว');
     }
 
@@ -145,37 +174,52 @@ class BorrowingController extends Controller
         if (! $borrowing->pdf_path || ! Storage::disk('local')->exists($borrowing->pdf_path)) {
             $borrowing->update(['pdf_path' => $pdf->generate($borrowing)]);
         }
+
         return Storage::disk('local')->response($borrowing->pdf_path);
     }
 
     // ส่งอีเมลถึงผู้รับผิดชอบเครื่องมือ และ CC ถึง admin คนอื่นของห้อง
-    private function notifyAdmins(Borrowing $borrowing): void
+    private function notifyAdmins(Borrowing $borrowing): bool
     {
         $borrowing->load('equipment.lab.admins', 'equipment.responsible', 'user');
         $equipment = $borrowing->equipment;
 
         $to = $equipment->responsible?->email;
         $cc = $equipment->lab->admins->pluck('email')->filter()->reject(fn ($e) => $e === $to)->values();
-        if (! $to) $to = $cc->shift();
-        if (! $to) return;
+        if (! $to) {
+            $to = $cc->shift();
+        }
+        if (! $to) {
+            return false;
+        }
 
         try {
             Mail::to($to)->cc($cc->all())->send(new BorrowRequestedMail($borrowing));
+
+            return true;
         } catch (\Throwable $e) {
             report($e); // ถ้าส่งอีเมลไม่ได้ คำขอยังถูกบันทึกในระบบ
+
+            return false;
         }
     }
 
-        // เพิ่มฟังก์ชันนี้ไว้ล่างสุดของไฟล์
-    private function notifyBorrower(Borrowing $borrowing): void
+    // เพิ่มฟังก์ชันนี้ไว้ล่างสุดของไฟล์
+    private function notifyBorrower(Borrowing $borrowing): bool
     {
         $borrowing->load('user', 'equipment.lab', 'equipment.responsible', 'approver');
-        if (! $borrowing->user->email) return;
+        if (! $borrowing->user->email) {
+            return false;
+        }
 
         try {
-            \Illuminate\Support\Facades\Mail::to($borrowing->user->email)->send(new BorrowResultMail($borrowing));
+            Mail::to($borrowing->user->email)->send(new BorrowResultMail($borrowing));
+
+            return true;
         } catch (\Throwable $e) {
             report($e); // ถ้าส่งอีเมลไม่สำเร็จ การอนุมัติยังถูกบันทึกตามปกติ
+
+            return false;
         }
     }
 } // ปิดท้ายคลาส Controller
