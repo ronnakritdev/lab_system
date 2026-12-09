@@ -1,0 +1,179 @@
+@extends('layouts.app')
+@section('content')
+@php
+  $editing = $equipment->exists;
+  $textFields = ['asset_code' => 'รหัสครุภัณฑ์ *', 'name' => 'ชื่อเครื่องมือ *', 'brand' => 'ยี่ห้อ',
+                 'model' => 'รุ่น', 'serial_no' => 'Serial No.', 'location' => 'Location (ที่ตั้ง)'];
+  $date = fn ($f) => old($f, $equipment->$f?->format('Y-m-d'));
+@endphp
+
+<h1 class="h4 fw-bold mb-3">{{ $editing ? 'แก้ไขข้อมูลเครื่องมือ' : 'เพิ่มเครื่องมือ' }} — {{ $lab->name }}</h1>
+
+<form method="POST" enctype="multipart/form-data" class="card card-body shadow-sm mb-4"
+      action="{{ $editing ? route('equipment.update', $equipment) : route('equipment.store', $lab) }}">
+  @csrf @if($editing) @method('PUT') @endif
+
+  <div class="row g-3">
+    @foreach($textFields as $f => $label)
+      <div class="col-md-4">
+        <label class="form-label">{{ $label }}</label>
+        <input name="{{ $f }}" class="form-control" value="{{ old($f, $equipment->$f) }}" @required(str_contains($label, '*'))>
+      </div>
+    @endforeach
+
+    <div class="col-md-4">
+      <label class="form-label">ผู้รับผิดชอบ</label>
+      <select name="responsible_id" class="form-select">
+        <option value="">-- เลือก --</option>
+        @foreach($admins as $a)
+          <option value="{{ $a->id }}" @selected(old('responsible_id', $equipment->responsible_id) == $a->id)>{{ $a->name }}</option>
+        @endforeach
+      </select>
+    </div>
+    <div class="col-md-4">
+      <label class="form-label">สถานะครุภัณฑ์ *</label>
+      <select name="status" class="form-select" required>
+        @foreach(\App\Models\Equipment::STATUSES as $key => [$label])
+          <option value="{{ $key }}" @selected(old('status', $equipment->status) === $key)>{{ $label }}</option>
+        @endforeach
+      </select>
+    </div>    
+
+    <div class="col-md-3">
+      <label class="form-label">วันที่ได้มา</label>
+      <input type="date" name="acquired_date" class="form-control" value="{{ $date('acquired_date') }}">
+    </div>
+
+    <div class="col-md-6">
+      <label class="form-label">รายละเอียด (spec)</label>
+      <textarea name="description" rows="3" class="form-control">{{ old('description', $equipment->description) }}</textarea>
+    </div>
+
+    <div class="col-6">
+      <label class="form-label">หมายเหตุ (note)</label>
+      <textarea name="note" rows="3" class="form-control">{{ old('note', $equipment->note) }}</textarea>
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">รูปเครื่องมือ1</label>
+      <input type="file" name="image" accept="image/*" class="form-control">
+      @if($equipment->image)<img src="{{ $equipment->image_url }}" class="thumb mt-2 ms-1">@endif
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">รูปเครื่องมือ2</label>
+      <input type="file" name="image_2" accept="image/*" class="form-control">
+      @if($equipment->image)<img src="{{ $equipment->image_2_url }}" class="thumb mt-2 ms-1">@endif
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">รูปเครื่องมือ3</label>
+      <input type="file" name="image_3" accept="image/*" class="form-control">
+      @if($equipment->image)<img src="{{ $equipment->image_3_url }}" class="thumb mt-2 ms-1">@endif
+    </div>
+
+    <div class="col-md-3">
+      <label class="form-label">รูปเครื่องมือ4</label>
+      <input type="file" name="image_4" accept="image/*" class="form-control">
+      @if($equipment->image)<img src="{{ $equipment->image_4_url }}" class="thumb mt-2 ms-1">@endif
+    </div>
+
+
+    {{-- สอบเทียบ --}}
+    <div class="col-12"><hr><h6 class="fw-bold">การสอบเทียบ (Calibration)</h6></div>
+    <div class="col-md-3 pt-2">
+      @php($needsCalibration = old('needs_calibration', $equipment->needs_calibration ?? false))
+      <div class="form-check">
+        <input type="radio" name="needs_calibration" value="1" id="nc-yes" class="form-check-input" required
+               @checked((bool) $needsCalibration)>
+        <label for="nc-yes" class="form-check-label">ต้องสอบเทียบ</label>
+      </div>
+      <div class="form-check">
+        <input type="radio" name="needs_calibration" value="0" id="nc-no" class="form-check-input" required
+               @checked(! (bool) $needsCalibration)>
+        <label for="nc-no" class="form-check-label">ไม่ต้องสอบเทียบ</label>
+      </div>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">รอบ (เดือน) *</label>
+      <input type="number" name="calibration_interval_months" class="form-control" min="0" max="120" step="1" required
+             value="{{ old('calibration_interval_months', $equipment->calibration_interval_months ?? 0) }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">สอบเทียบล่าสุด</label>
+      <input type="date" name="last_calibration_date" class="form-control" value="{{ $date('last_calibration_date') }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">ครบกำหนดครั้งถัดไป</label>
+      <input type="date" name="next_calibration_date" class="form-control" value="{{ $date('next_calibration_date') }}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label">เตือนล่วงหน้า (วัน)</label>
+      <input type="number" name="calibration_remind_days" class="form-control"
+             value="{{ old('calibration_remind_days', $equipment->calibration_remind_days ?? 30) }}">
+    </div>
+  </div>
+  <br><hr>
+  <div class="d-flex gap-2 mt-1">
+    <button class="btn btn-primary">บันทึก</button>
+    <a href="{{ route('equipment.index', $lab) }}" class="btn btn-outline-secondary">กลับ</a>
+  </div>
+  <small class="text-muted mt-2">หมายเหตุ: ระบบไม่มีฟังก์ชันลบเครื่องมือ หากต้องการลบต้องดำเนินการผ่านฐานข้อมูล SQL</small>
+</form>
+
+@if($editing)
+<div class="card shadow-sm">
+  <div class="card-header fw-semibold">ประวัติการซ่อม</div>
+  <div class="card-body">
+    <form method="POST" action="{{ route('repairs.store', $equipment) }}" class="row g-2 mb-4">@csrf
+      <div class="col-md-2"><input type="date" name="report_date" class="form-control" value="{{ today()->format('Y-m-d') }}" required></div>
+      <div class="col-md-4"><input name="issue" class="form-control" placeholder="อาการเสีย / ปัญหา *" required></div>
+      <div class="col-md-3"><input name="vendor" class="form-control" placeholder="ผู้ซ่อม / บริษัท"></div>
+      <div class="col-md-3">
+        <select name="status" class="form-select">
+          @foreach(\App\Models\Repair::STATUSES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach
+        </select>
+      </div>
+      <div class="col-md-5"><input name="action_taken" class="form-control" placeholder="การดำเนินการแก้ไข"></div>
+      <div class="col-md-2"><input type="number" step="0.01" name="cost" class="form-control" placeholder="ค่าใช้จ่าย"></div>
+      <div class="col-md-2"><input type="date" name="fixed_date" class="form-control" title="วันที่ซ่อมเสร็จ"></div>
+      <div class="col-md-3 form-check pt-2 ms-2">
+        <input type="checkbox" name="set_repair_status" value="1" id="srs" class="form-check-input" checked>
+        <label for="srs" class="form-check-label">เปลี่ยนสถานะเป็น "ส่งซ่อม"</label>
+      </div>
+      <div class="col-12"><button class="btn btn-sm btn-success">+ บันทึกประวัติซ่อม</button></div>
+    </form>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead class="table-light"><tr><th>วันที่แจ้ง</th><th>ปัญหา</th><th>การแก้ไข</th><th>ผู้ซ่อม</th><th>ผู้บันทึก</th><th>อัปเดตสถานะ</th></tr></thead>
+        <tbody>
+        @forelse($equipment->repairs as $rp)
+          <tr>
+            <td>{{ $rp->report_date->format('d/m/Y') }}</td>
+            <td>{{ $rp->issue }}</td>
+            <td>{{ $rp->action_taken }}</td>
+            <td>{{ $rp->vendor }}</td>
+            <td>{{ $rp->recorder?->name }}</td>
+            <td>
+              <form method="POST" action="{{ route('repairs.update', $rp) }}" class="d-flex flex-wrap gap-1">@csrf @method('PUT')
+                <select name="status" class="form-select form-select-sm w-auto">
+                  @foreach(\App\Models\Repair::STATUSES as $k => $v)<option value="{{ $k }}" @selected($rp->status === $k)>{{ $v }}</option>@endforeach
+                </select>
+                <input type="date" name="fixed_date" class="form-control form-control-sm w-auto" value="{{ $rp->fixed_date?->format('Y-m-d') }}">
+                <input type="number" step="0.01" name="cost" class="form-control form-control-sm" style="width:100px" value="{{ $rp->cost }}" placeholder="บาท">
+                <label class="small"><input type="checkbox" name="set_available" value="1"> คืนสถานะยืมได้</label>
+                <button class="btn btn-sm btn-outline-primary">บันทึก</button>
+              </form>
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="6" class="text-muted text-center">ยังไม่มีประวัติการซ่อม</td></tr>
+        @endforelse
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+@endif
+@endsection
