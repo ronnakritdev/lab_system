@@ -8,11 +8,13 @@
   <li class="breadcrumb-item active">เครื่องมือ</li>
 </ol></nav>
 
-<form action="{{ route('equipment.import', $lab) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2 mb-3">
-  @csrf
-  <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required style="max-width:350px">
-  <button class="btn btn-success">นำเข้าจาก Excel</button>
-</form>
+@if($isLabAdmin)
+  <form action="{{ route('equipment.import', $lab) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2 mb-3">
+    @csrf
+    <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required style="max-width:350px">
+    <button class="btn btn-success">นำเข้าจาก Excel</button>
+  </form>
+@endif
 
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
