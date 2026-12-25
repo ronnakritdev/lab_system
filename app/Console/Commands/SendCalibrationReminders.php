@@ -18,7 +18,7 @@ class SendCalibrationReminders extends Command
         $items = Equipment::with('responsible', 'lab.admins')
             ->where('needs_calibration', true)
             ->whereNotNull('next_calibration_date')
-            ->whereNotIn('status', ['lost', 'retired'])
+            ->whereNotIn('status', ['lost', 'retired', 'unrepairable'])
             ->where(fn ($q) => $q->whereNull('calibration_notified_at')
                 ->orWhere('calibration_notified_at', '<=', today()->subDays(7))) // เตือนซ้ำทุก 7 วัน
             ->get()

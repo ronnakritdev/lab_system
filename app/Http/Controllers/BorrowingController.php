@@ -58,6 +58,9 @@ class BorrowingController extends Controller
         if ($borrowing->status !== 'pending') {
             return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
         }
+        if (! $equipment->canBeRequested()) {
+            return back()->with('error', 'เครื่องมือนี้ไม่เปิดให้ยืมในขณะนี้');
+        }
         if ($equipment->hasOverlap($borrowing->start_at, $borrowing->end_at, $borrowing->id)) {
             return back()->with('error', 'ช่วงเวลานี้ชนกับรายการที่อนุมัติแล้ว');
         }
@@ -105,6 +108,9 @@ class BorrowingController extends Controller
         $this->authorizeLab($borrowing->equipment->lab_id);
         if ($borrowing->status !== 'approved') {
             return back()->with('error', 'รายการนี้ยังไม่ได้รับการอนุมัติ');
+        }
+        if (! $borrowing->equipment->canBeRequested()) {
+            return back()->with('error', 'เครื่องมือนี้ไม่เปิดให้ยืมในขณะนี้');
         }
 
         $borrowing->update(['status' => 'borrowed', 'picked_up_at' => now(), 'handed_over_by' => auth()->id()]);

@@ -1,7 +1,10 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Models\{Borrowing, Equipment, Lab};
+use App\Models\Borrowing;
+use App\Models\Equipment;
+use App\Models\Lab;
 
 class DashboardController extends Controller
 {
@@ -16,14 +19,14 @@ class DashboardController extends Controller
             ->groupBy('lab_id')->map(fn ($rows) => $rows->pluck('total', 'status'));
 
         $kpi = [
-            'total'    => Equipment::count(),
+            'total' => Equipment::count(),
             'borrowed' => Equipment::where('status', 'borrowed')->count(),
-            'pending'  => Borrowing::where('status', 'pending')->count(),
-            'repair'   => Equipment::where('status', 'repair')->count(),
+            'pending' => Borrowing::where('status', 'pending')->count(),
+            'repair' => Equipment::where('status', 'repair')->count(),
         ];
 
         // สถิติการยืมรายเดือน (12 เดือน)
-        $months  = collect(range(11, 0))->map(fn ($i) => now()->startOfMonth()->subMonths($i)->format('Y-m'));
+        $months = collect(range(11, 0))->map(fn ($i) => now()->startOfMonth()->subMonths($i)->format('Y-m'));
         $monthly = Borrowing::selectRaw("DATE_FORMAT(start_at, '%Y-%m') AS ym, COUNT(*) AS total")
             ->whereIn('status', $done)
             ->where('start_at', '>=', now()->startOfMonth()->subMonths(11))
@@ -43,7 +46,7 @@ class DashboardController extends Controller
             ->filter(fn ($e) => $e->borrowings_count > 0);
 
         // รายการชำรุด / ส่งซ่อม / สูญหาย
-        $damaged = Equipment::with(['lab', 'repairs'])->whereIn('status', ['repair', 'lost'])->get();
+        $damaged = Equipment::with(['lab', 'repairs'])->whereIn('status', ['repair', 'lost', 'unrepairable'])->get();
 
         $overdue = Borrowing::with('equipment.lab', 'user')
             ->where('status', 'borrowed')->where('end_at', '<', now())->get();

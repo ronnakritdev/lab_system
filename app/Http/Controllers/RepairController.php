@@ -1,7 +1,9 @@
 <?php
+
 namespace App\Http\Controllers;
 
-use App\Models\{Equipment, Repair};
+use App\Models\Equipment;
+use App\Models\Repair;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -12,20 +14,23 @@ class RepairController extends Controller
         $this->authorizeLab($equipment->lab_id);
 
         $data = $request->validate([
-            'report_date'  => 'required|date',
-            'issue'        => 'required|string|max:2000',
+            'report_date' => 'required|date',
+            'issue' => 'required|string|max:2000',
             'action_taken' => 'nullable|string|max:2000',
-            'vendor'       => 'nullable|string|max:150',
-            'cost'         => 'nullable|numeric|min:0',
-            'fixed_date'   => 'nullable|date',
-            'status'       => ['required', Rule::in(array_keys(Repair::STATUSES))],
+            'vendor' => 'nullable|string|max:150',
+            'cost' => 'nullable|numeric|min:0',
+            'fixed_date' => 'nullable|date',
+            'status' => ['required', Rule::in(array_keys(Repair::STATUSES))],
         ]);
 
         $equipment->repairs()->create($data + ['recorded_by' => auth()->id()]);
 
-        if ($request->boolean('set_repair_status')) {
+        if ($data['status'] === 'unrepairable') {
+            $equipment->update(['status' => 'unrepairable']);
+        } elseif ($request->boolean('set_repair_status')) {
             $equipment->update(['status' => 'repair']);
         }
+
         return back()->with('success', 'บันทึกประวัติการซ่อมแล้ว');
     }
 
@@ -34,15 +39,18 @@ class RepairController extends Controller
         $this->authorizeLab($repair->equipment->lab_id);
 
         $data = $request->validate([
-            'status'     => ['required', Rule::in(array_keys(Repair::STATUSES))],
+            'status' => ['required', Rule::in(array_keys(Repair::STATUSES))],
             'fixed_date' => 'nullable|date',
-            'cost'       => 'nullable|numeric|min:0',
+            'cost' => 'nullable|numeric|min:0',
         ]);
         $repair->update($data);
 
-        if ($data['status'] === 'fixed' && $request->boolean('set_available')) {
+        if ($data['status'] === 'unrepairable') {
+            $repair->equipment->update(['status' => 'unrepairable']);
+        } elseif ($data['status'] === 'fixed' && $request->boolean('set_available')) {
             $repair->equipment->update(['status' => 'available']);
         }
+
         return back()->with('success', 'อัปเดตสถานะการซ่อมแล้ว');
     }
 }
