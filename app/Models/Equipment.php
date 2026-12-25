@@ -48,7 +48,23 @@ class Equipment extends Model
 
         'next_calibration_date', 'calibration_remind_days', 'calibration_notified_at',
 
+        'created_by', 'updated_by',
+
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Equipment $equipment): void {
+            $equipment->created_by ??= auth()->id();
+        });
+
+        static::updating(function (Equipment $equipment): void {
+            $userId = auth()->id();
+            if ($userId !== null && ! $equipment->isDirty('updated_by')) {
+                $equipment->updated_by = $userId;
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -79,6 +95,16 @@ class Equipment extends Model
     public function responsible(): BelongsTo
     {
         return $this->belongsTo(User::class, 'responsible_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function repairs(): HasMany

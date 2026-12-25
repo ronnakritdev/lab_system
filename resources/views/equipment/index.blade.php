@@ -8,6 +8,13 @@
   <li class="breadcrumb-item active">เครื่องมือ</li>
 </ol></nav>
 
+<form action="{{ route('equipment.import', $lab) }}" method="POST" enctype="multipart/form-data" class="d-flex gap-2 mb-3">
+  @csrf
+  <input type="file" name="file" class="form-control" accept=".xlsx,.xls,.csv" required style="max-width:350px">
+  <button class="btn btn-success">นำเข้าจาก Excel</button>
+</form>
+
+
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
   <h1 class="h4 fw-bold mb-0">เครื่องมือของห้องแล็ป {{ $lab->name }}</h1>
   <div class="d-flex gap-2">

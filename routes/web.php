@@ -1,6 +1,14 @@
 <?php
-use App\Http\Controllers\{AuthController, BorrowingController, DashboardController, EquipmentController,
-    LabController, ProfileController, QrController, RepairController, ReportController};
+
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BorrowingController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EquipmentController;
+use App\Http\Controllers\LabController;
+use App\Http\Controllers\ProfileController;
+use App\Http\Controllers\QrController;
+use App\Http\Controllers\RepairController;
+use App\Http\Controllers\ReportController;
 use Illuminate\Support\Facades\Route;
 
 // หน้าสาธารณะ
@@ -34,6 +42,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::get('/labs/{lab}/edit', [LabController::class, 'edit'])->name('labs.edit');
     Route::put('/labs/{lab}', [LabController::class, 'update'])->name('labs.update');
 
+    Route::post('/labs/{lab}/equipment/import', [EquipmentController::class, 'import'])->name('equipment.import');
     Route::get('/labs/{lab}/equipment/create', [EquipmentController::class, 'create'])->name('equipment.create');
     Route::post('/labs/{lab}/equipment', [EquipmentController::class, 'store'])->name('equipment.store');
     Route::get('/equipment/{equipment}/edit', [EquipmentController::class, 'edit'])->name('equipment.edit');
@@ -52,4 +61,5 @@ Route::middleware(['auth', 'admin'])->group(function () {
 
     Route::get('/admin/dashboard', [DashboardController::class, 'index'])->name('admin.dashboard');
     Route::get('/admin/reports/export', [ReportController::class, 'export'])->name('reports.export');
+
 });

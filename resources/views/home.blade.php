@@ -1,7 +1,7 @@
 @extends('layouts.app')
 @section('content')
 <div class="text-center my-4">
-  <h1 class="fw-bold">ห้องห้องปฏิบัติการวิจัย กองปฏิบัติการวิจัยและนวัตกรรม</h1>
+  <h1 class="fw-bold">ห้องปฏิบัติการวิจัย กองปฏิบัติการวิจัยและนวัตกรรม</h1>
   <p class="text-muted">ห้องปฏิบัติการวิจัย {{ $labs->count() }} ห้อง คลิกที่ชื่อห้องเพื่อดูรายละเอียด</p>
 </div>
 
