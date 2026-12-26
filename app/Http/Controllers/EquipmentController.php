@@ -30,18 +30,24 @@ class EquipmentController extends Controller
 
     public function index(Request $request, Lab $lab)
     {
-        $query = $lab->equipment()->with('responsible');
+        $query = $lab->equipment()->with(['responsible1', 'responsible2', 'responsible3']);
 
         // ค้นหาชื่อเครื่องมือ / รหัส / ชื่อผู้ดูแล
         if ($q = trim((string) $request->input('q'))) {
             $query->where(fn ($w) => $w
                 ->where('name', 'like', "%{$q}%")
                 ->orWhere('asset_code', 'like', "%{$q}%")
-                ->orWhereHas('responsible', fn ($r) => $r->where('name', 'like', "%{$q}%")));
+                ->orWhereHas('responsible1', fn ($r) => $r->where('name', 'like', "%{$q}%"))
+                ->orWhereHas('responsible2', fn ($r) => $r->where('name', 'like', "%{$q}%"))
+                ->orWhereHas('responsible3', fn ($r) => $r->where('name', 'like', "%{$q}%")));
         }
         // กรองตามผู้ดูแล
         if ($responsible = $request->input('responsible')) {
-            $query->where('responsible_id', $responsible);
+            $query->where(function ($where) use ($responsible) {
+                $where->where('responsible_id1', $responsible)
+                    ->orWhere('responsible_id2', $responsible)
+                    ->orWhere('responsible_id3', $responsible);
+            });
         }
 
         $equipment = $query->orderBy('asset_code')->paginate(20)->withQueryString();
@@ -143,7 +149,9 @@ class EquipmentController extends Controller
         $data = $request->validate([
             'asset_code' => ['required', 'string', 'max:50', Rule::unique('equipment', 'asset_code')->ignore($equipment?->id)],
             'name' => 'required|string|max:255',
-            'responsible_id' => 'nullable|exists:users,id',
+            'responsible_id1' => 'nullable|exists:users,id',
+            'responsible_id2' => ['nullable', 'exists:users,id', 'different:responsible_id1'],
+            'responsible_id3' => ['nullable', 'exists:users,id', 'different:responsible_id1', 'different:responsible_id2'],
             'brand' => 'nullable|string|max:150',
             'model' => 'nullable|string|max:150',
             'serial_no' => 'nullable|string|max:150',
@@ -185,7 +193,7 @@ class EquipmentController extends Controller
 
     public function show(Request $request, Equipment $equipment)
     {
-        $equipment->load('lab', 'responsible', 'repairs');
+        $equipment->load('lab', 'responsible1', 'responsible2', 'responsible3', 'repairs');
         $isLabAdmin = (bool) $request->user()?->isAdminOfLab($equipment->lab_id);
 
         // ช่วงเวลาที่ถูกจองหรือยืมอยู่ (ไม่แสดงชื่อผู้ยืม)

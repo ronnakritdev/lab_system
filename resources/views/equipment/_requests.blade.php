@@ -23,14 +23,18 @@
           </td>
           <td class="text-end">
             @if($r->status === 'pending')
-              <form method="POST" action="{{ route('borrowings.approve', $r) }}" class="d-inline">@csrf
-                <button class="btn btn-sm btn-success" onclick="return confirm('ยืนยันอนุมัติการยืม?')">อนุมัติ</button>
-              </form>
-              <form method="POST" action="{{ route('borrowings.reject', $r) }}" class="d-inline"
-                    onsubmit="const x = prompt('ระบุเหตุผลที่ไม่อนุมัติ'); if (x === null) return false; this.reject_reason.value = x;">@csrf
-                <input type="hidden" name="reject_reason">
-                <button class="btn btn-sm btn-outline-danger">ไม่อนุมัติ</button>
-              </form>
+              @if(! $r->approver_id || (int) $r->approver_id === (int) auth()->id())
+                <form method="POST" action="{{ route('borrowings.approve', $r) }}" class="d-inline">@csrf
+                  <button class="btn btn-sm btn-success" onclick="return confirm('ยืนยันอนุมัติการยืม?')">อนุมัติ</button>
+                </form>
+                <form method="POST" action="{{ route('borrowings.reject', $r) }}" class="d-inline"
+                      onsubmit="const x = prompt('ระบุเหตุผลที่ไม่อนุมัติ'); if (x === null) return false; this.reject_reason.value = x;">@csrf
+                  <input type="hidden" name="reject_reason">
+                  <button class="btn btn-sm btn-outline-danger">ไม่อนุมัติ</button>
+                </form>
+              @else
+                <small class="text-muted">รอผู้อนุมัติที่ผู้ยืมเลือก</small>
+              @endif
             @else
               <a href="{{ route('borrowings.pdf', $r) }}" target="_blank" class="btn btn-sm btn-outline-secondary">PDF</a>
             @endif

@@ -18,8 +18,10 @@
 
   @if($ok)
     <p><b>ขั้นตอนถัดไป:</b> พิมพ์แบบฟอร์มที่แนบมา (PDF) แล้วนำไปติดต่อรับเครื่องมือกับ
-      {{ $e->responsible?->name ?? 'ผู้รับผิดชอบเครื่องมือ' }}
-      @if($e->responsible?->phone_internal) (โทรภายใน {{ $e->responsible->phone_internal }}) @endif
+      {{ $e->responsibleUsers()->map(fn ($responsible) => $responsible->name)->implode(', ') ?: 'ผู้รับผิดชอบเครื่องมือ' }}
+      @if($e->responsibleUsers()->isNotEmpty())
+        (โทรภายใน {{ $e->responsibleUsers()->map(fn ($responsible) => $responsible->phone_internal)->filter()->implode(', ') }})
+      @endif
       ตามวันเวลาที่ยืม และลงลายมือชื่อในช่องรับครุภัณฑ์</p>
   @endif
 

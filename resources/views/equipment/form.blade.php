@@ -21,15 +21,20 @@
       </div>
     @endforeach
 
-    <div class="col-md-4">
-      <label class="form-label">ผู้รับผิดชอบ</label>
-      <select name="responsible_id" class="form-select">
-        <option value="">-- เลือก --</option>
-        @foreach($admins as $a)
-          <option value="{{ $a->id }}" @selected(old('responsible_id', $equipment->responsible_id) == $a->id)>{{ $a->name }}</option>
-        @endforeach
-      </select>
-    </div>
+    @foreach([1, 2, 3] as $responsibleNumber)
+      <div class="col-md-4">
+        <label class="form-label">ผู้รับผิดชอบคนที่ {{ $responsibleNumber }}</label>
+        <select name="responsible_id{{ $responsibleNumber }}" class="form-select">
+          <option value="">-- เลือก --</option>
+          @foreach($admins as $a)
+            <option value="{{ $a->id }}"
+              @selected(old("responsible_id{$responsibleNumber}", $equipment->{'responsible_id'.$responsibleNumber}) == $a->id)>
+              {{ $a->name }}
+            </option>
+          @endforeach
+        </select>
+      </div>
+    @endforeach
     <div class="col-md-4">
       <label class="form-label">สถานะครุภัณฑ์ *</label>
       <select name="status" class="form-select" required>

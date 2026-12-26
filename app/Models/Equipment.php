@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
 
 class Equipment extends Model
 {
@@ -40,7 +41,7 @@ class Equipment extends Model
 
     protected $fillable = [
 
-        'asset_code', 'name', 'lab_id', 'responsible_id', 'brand', 'model', 'serial_no',
+        'asset_code', 'name', 'lab_id', 'responsible_id1', 'responsible_id2', 'responsible_id3', 'brand', 'model', 'serial_no',
 
         'location', 'image', 'image_2', 'image_3', 'image_4', 'status', 'description', 'note', 'acquired_date',
 
@@ -94,7 +95,35 @@ class Equipment extends Model
 
     public function responsible(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'responsible_id');
+        return $this->belongsTo(User::class, 'responsible_id1');
+    }
+
+    public function responsible1(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_id1');
+    }
+
+    public function responsible2(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_id2');
+    }
+
+    public function responsible3(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'responsible_id3');
+    }
+
+    public function responsibleUsers(): Collection
+    {
+        return collect([$this->responsible1, $this->responsible2, $this->responsible3])
+            ->filter()
+            ->unique('id')
+            ->values();
+    }
+
+    public function responsibleIds(): array
+    {
+        return $this->responsibleUsers()->pluck('id')->map(fn ($id) => (int) $id)->all();
     }
 
     public function creator(): BelongsTo

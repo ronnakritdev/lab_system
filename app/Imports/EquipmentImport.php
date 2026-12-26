@@ -61,7 +61,10 @@ class EquipmentImport implements ToCollection, WithHeadingRow
                 continue;
             }
 
-            $responsibleId = $this->foreignKeyValue($row, 'responsible_id', User::class);
+            $responsibleId1 = $this->foreignKeyValue($row, 'responsible_id1', User::class)
+                ?? $this->foreignKeyValue($row, 'responsible_id', User::class);
+            $responsibleId2 = $this->foreignKeyValue($row, 'responsible_id2', User::class);
+            $responsibleId3 = $this->foreignKeyValue($row, 'responsible_id3', User::class);
             $createdBy = $this->foreignKeyValue($row, 'created_by', User::class) ?? $userId;
             $updatedBy = $this->foreignKeyValue($row, 'updated_by', User::class);
 
@@ -70,7 +73,9 @@ class EquipmentImport implements ToCollection, WithHeadingRow
             $equipment->fill([
                 'name' => trim((string) $name),
                 'lab_id' => $labId,
-                'responsible_id' => $responsibleId,
+                'responsible_id1' => $responsibleId1,
+                'responsible_id2' => $responsibleId2,
+                'responsible_id3' => $responsibleId3,
                 'brand' => $this->rowValue($row, ['brand', 'ยี่ห้อ']),
                 'model' => $this->rowValue($row, ['model', 'รุ่น']),
                 'serial_no' => $this->rowValue($row, ['serial_no', 'serial no.', 'Serial No.', 'Serial No']),

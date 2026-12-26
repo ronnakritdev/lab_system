@@ -25,7 +25,7 @@ class SendCalibrationReminders extends Command
             ->filter(fn ($e) => $e->calibration_due_soon);
 
         foreach ($items as $equipment) {
-            $to = $equipment->responsible?->email
+            $to = $equipment->responsibleUsers()->pluck('email')->filter()->first()
                 ?? $equipment->lab->admins->pluck('email')->filter()->first();
             if (! $to) {
                 continue;

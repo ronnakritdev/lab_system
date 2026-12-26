@@ -37,7 +37,7 @@
   <tr><td class="l">ยี่ห้อ / รุ่น</td><td>{{ $e->brand }} / {{ $e->model }}</td></tr>
   <tr><td class="l">Serial No.</td><td>{{ $e->serial_no }}</td></tr>
   <tr><td class="l">Location</td><td>{{ $e->location }}</td></tr>
-  <tr><td class="l">ผู้รับผิดชอบเครื่องมือ</td><td>{{ $e->responsible?->name ?? '-' }}</td></tr>
+  <tr><td class="l">ผู้รับผิดชอบเครื่องมือ</td><td>{{ $e->responsibleUsers()->map(fn ($responsible) => $responsible->name)->implode(', ') ?: '-' }}</td></tr>
 </table>
 
 <h4>3. รายละเอียดการยืม</h4>

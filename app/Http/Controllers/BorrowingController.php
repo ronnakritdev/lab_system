@@ -12,6 +12,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class BorrowingController extends Controller
 {
@@ -22,11 +23,21 @@ class BorrowingController extends Controller
             return back()->with('error', 'เครื่องมือนี้ไม่เปิดให้ยืมในขณะนี้');
         }
 
-        $data = $request->validate([
+        $responsibleIds = $equipment->responsibleIds();
+        $rules = [
             'start_at' => 'required|date|after_or_equal:today',
             'end_at' => 'required|date|after:start_at',
             'purpose' => 'required|string|max:1000',
-        ]);
+            'approver_id' => count($responsibleIds) > 1
+                ? ['required', 'integer', Rule::in($responsibleIds)]
+                : ['nullable', 'integer', 'exists:users,id'],
+        ];
+        $data = $request->validate($rules);
+        $data['approver_id'] = match (count($responsibleIds)) {
+            0 => null,
+            1 => $responsibleIds[0],
+            default => (int) $data['approver_id'],
+        };
         $data['start_at'] = Carbon::parse($data['start_at']);
         $data['end_at'] = Carbon::parse($data['end_at']);
 
@@ -54,6 +65,7 @@ class BorrowingController extends Controller
     {
         $equipment = $borrowing->equipment;
         $this->authorizeLab($equipment->lab_id);
+        $this->authorizeSelectedApprover($borrowing);
 
         if ($borrowing->status !== 'pending') {
             return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
@@ -82,6 +94,7 @@ class BorrowingController extends Controller
     public function reject(Request $request, Borrowing $borrowing)
     {
         $this->authorizeLab($borrowing->equipment->lab_id);
+        $this->authorizeSelectedApprover($borrowing);
         if ($borrowing->status !== 'pending') {
             return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะรออนุมัติ');
         }
@@ -187,10 +200,10 @@ class BorrowingController extends Controller
     // ส่งอีเมลถึงผู้รับผิดชอบเครื่องมือ และ CC ถึง admin คนอื่นของห้อง
     private function notifyAdmins(Borrowing $borrowing): bool
     {
-        $borrowing->load('equipment.lab.admins', 'equipment.responsible', 'user');
+        $borrowing->load('equipment.lab.admins', 'equipment.responsible1', 'equipment.responsible2', 'equipment.responsible3', 'selectedApprover', 'user');
         $equipment = $borrowing->equipment;
 
-        $to = $equipment->responsible?->email;
+        $to = $borrowing->selectedApprover?->email ?? $equipment->responsible1?->email;
         $cc = $equipment->lab->admins->pluck('email')->filter()->reject(fn ($e) => $e === $to)->values();
         if (! $to) {
             $to = $cc->shift();
@@ -207,6 +220,13 @@ class BorrowingController extends Controller
             report($e); // ถ้าส่งอีเมลไม่ได้ คำขอยังถูกบันทึกในระบบ
 
             return false;
+        }
+    }
+
+    private function authorizeSelectedApprover(Borrowing $borrowing): void
+    {
+        if ($borrowing->approver_id !== null) {
+            abort_unless((int) $borrowing->approver_id === (int) auth()->id(), 403);
         }
     }
 

@@ -57,7 +57,7 @@
     <thead class="table-light">
       <tr class="text-nowrap">
         <th>รูป</th><th style="min-width:170px">รหัสครุภัณฑ์/<br>Serial No.</th><th>ชื่อเครื่องมือ</th><th>ยี่ห้อ / รุ่น</th>
-        <th>รายละเอียด (spec)</th><th>หมายเหตุ (note)</th><th style="min-width:150px">Location</th><th style="min-width:150px">ผู้รับผิดชอบ</th><th>สถานะ</th><th>จัดการ</th>
+        <th>รายละเอียด (spec)</th><th>หมายเหตุ (note)</th><th style="min-width:150px">Location</th><th style="min-width:150px">ผู้รับผิดชอบ</th><th>สถานะ</th>
       </tr>
     </thead>
     <tbody>
@@ -73,31 +73,17 @@
         <td>{{ $item->description }}</td>
         <td>{{ $item->note }}</td>
         <td>{{ $item->location }}</td>
-        <td>{{ $item->responsible?->name ?? '-' }}
-          @if($item->responsible)<br><small class="text-muted">โทร {{ $item->responsible->phone_internal }}</small>@endif
+        <td>
+          {{ $item->responsibleUsers()->isNotEmpty()
+            ? $item->responsibleUsers()->map(fn ($responsible) => $responsible->name)->implode(', ')
+            : '-' }}
+          {{--@if($item->responsibleUsers()->isNotEmpty())
+            <br><small class="text-muted">โทร {{ $item->responsibleUsers()->map(fn ($responsible) => $responsible->phone_internal)->filter()->implode(', ') }}</small>
+          @endif*/--}}
         </td>
         <td>
           <span class="badge text-bg-{{ $item->status_color }}">{{ $item->status_label }}</span>
           @if($item->calibration_due_soon)<br><span class="badge text-bg-warning mt-1">ใกล้ครบรอบสอบเทียบ</span>@endif
-        </td>
-        <td class="text-end text-nowrap">
-          @if($item->canBeRequested())
-            @auth
-              <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#borrowModal"
-                      data-action="{{ route('borrowings.store', $item) }}"
-                      data-name="{{ $item->asset_code }} - {{ $item->name }}">ยืมเครื่องมือ</button>
-            @else
-              <a href="{{ route('login') }}" class="btn btn-sm btn-outline-primary">Login เพื่อยืม</a>
-            @endauth
-          @else
-            <button class="btn btn-sm btn-secondary" disabled>ยืมไม่ได้</button>
-          @endif
-          @if($isLabAdmin)
-            <a href="{{ route('equipment.edit', $item) }}" class="btn btn-sm btn-warning">Edit</a>
-          @endif
-          @if($isLabAdmin)
-            <a href="{{ route('qr.single', $item) }}" class="btn btn-sm btn-outline-dark">QR</a>
-          @endif
         </td>
       </tr>
     @empty
@@ -108,37 +94,4 @@
 </div>
 <div class="mt-3">{{ $equipment->links() }}</div>
 
-{{-- Modal ขอยืม --}}
-@auth
-<div class="modal fade" id="borrowModal" tabindex="-1">
-  <div class="modal-dialog">
-    <form method="POST" id="borrowForm" class="modal-content">@csrf
-      <div class="modal-header">
-        <h5 class="modal-title">ขอยืมเครื่องมือ</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body">
-        <p class="fw-semibold" id="borrowName"></p>
-        <div class="mb-2"><label class="form-label">วัน-เวลาที่ยืม</label>
-          <input type="datetime-local" name="start_at" class="form-control" required></div>
-        <div class="mb-2"><label class="form-label">วัน-เวลาที่คืน</label>
-          <input type="datetime-local" name="end_at" class="form-control" required></div>
-        <div class="mb-2"><label class="form-label">วัตถุประสงค์การใช้งาน</label>
-          <textarea name="purpose" rows="3" class="form-control" required></textarea></div>
-        <small class="text-muted">ผู้ยืม: {{ auth()->user()->name }} ({{ auth()->user()->employee_id }})</small>
-      </div>
-      <div class="modal-footer"><button class="btn btn-primary">ส่งคำขอยืม</button></div>
-    </form>
-  </div>
-</div>
-@push('scripts')
-<script>
-document.getElementById('borrowModal').addEventListener('show.bs.modal', e => {
-  const btn = e.relatedTarget;
-  document.getElementById('borrowForm').action = btn.dataset.action;
-  document.getElementById('borrowName').textContent = btn.dataset.name;
-});
-</script>
-@endpush
-@endauth
 @endsection

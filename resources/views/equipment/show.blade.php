@@ -38,13 +38,27 @@
         'ยี่ห้อ / รุ่น' => trim($equipment->brand . ' / ' . $equipment->model, ' /'),
         'Serial No.'   => $equipment->serial_no,
         'Location'     => $equipment->location,
-        'ผู้รับผิดชอบ'   => $equipment->responsible ? $equipment->responsible->name . ' (โทรภายใน ' . $equipment->responsible->phone_internal . ')' : null,
         'รายละเอียด (spec)'    => $equipment->description,
         'หมายเหตุ (note)'    => $equipment->note,
         'ครบกำหนดสอบเทียบ' => $equipment->next_calibration_date?->format('d/m/Y'),
       ] as $label => $value)
         <tr><th class="w-25 bg-light">{{ $label }}</th><td>{{ $value ?: '-' }}</td></tr>
       @endforeach
+      <tr>
+        <th class="w-25 bg-light">ผู้รับผิดชอบ</th>
+        <td>
+          @forelse($equipment->responsibleUsers() as $responsible)
+            <div>
+              {{ $responsible->name }}
+              <small class="text-muted">
+                (โทรภายใน {{ $responsible->phone_internal ?: '-' }} / มือถือ {{ $responsible->phone_mobile ?: '-' }})
+              </small>
+            </div>
+          @empty
+            -
+          @endforelse
+        </td>
+      </tr>
     </table>
 
     {{-- ===== ผู้ยืมล่าสุด (เฉพาะ Admin ของห้อง) ===== --}}
@@ -109,6 +123,27 @@
               <input type="datetime-local" name="start_at" class="form-control" value="{{ old('start_at') }}" required></div>
             <div class="col-md-6"><label class="form-label small">วัน-เวลาที่คืน</label>
               <input type="datetime-local" name="end_at" class="form-control" value="{{ old('end_at') }}" required></div>
+            @if($equipment->responsibleUsers()->count() > 1)
+              <div class="col-12">
+                <label class="form-label small">เลือกผู้อนุมัติ 1 คน *</label>
+                @foreach($equipment->responsibleUsers() as $responsible)
+                  <div class="form-check">
+                    <input class="form-check-input" type="radio" name="approver_id"
+                           id="approver-show-{{ $responsible->id }}" value="{{ $responsible->id }}"
+                           @checked(old('approver_id') == $responsible->id) required>
+                    <label class="form-check-label" for="approver-show-{{ $responsible->id }}">
+                      {{ $responsible->name }}
+                    </label>
+                  </div>
+                @endforeach
+              </div>
+            @elseif($equipment->responsibleUsers()->count() === 1)
+              <div class="col-12">
+                <small class="text-muted">
+                  ผู้อนุมัติ: {{ $equipment->responsibleUsers()->first()->name }}
+                </small>
+              </div>
+            @endif
             <div class="col-12"><textarea name="purpose" rows="2" class="form-control" placeholder="วัตถุประสงค์การใช้งาน" required>{{ old('purpose') }}</textarea></div>
           </div>
           <button class="btn btn-primary mt-2">ส่งคำขอยืม</button>

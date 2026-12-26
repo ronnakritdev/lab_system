@@ -84,7 +84,7 @@
     <ul class="list-group list-group-flush">
       @forelse($calibDue as $e)
         <li class="list-group-item">{{ $e->asset_code }} - {{ $e->name }} <small class="text-muted">({{ $e->lab->code }})</small>
-          <br><small>ครบกำหนด {{ $e->next_calibration_date->format('d/m/Y') }} | ผู้รับผิดชอบ {{ $e->responsible?->name ?? '-' }}</small></li>
+          <br><small>ครบกำหนด {{ $e->next_calibration_date->format('d/m/Y') }} | ผู้รับผิดชอบ {{ $e->responsibleUsers()->map(fn ($responsible) => $responsible->name)->implode(', ') ?: '-' }}</small></li>
       @empty <li class="list-group-item text-muted">ไม่มีรายการ</li> @endforelse
     </ul></div></div>
 </div>
