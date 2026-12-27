@@ -47,6 +47,7 @@ Route::middleware(['auth', 'admin'])->group(function () {
     Route::post('/labs/{lab}/equipment', [EquipmentController::class, 'store'])->name('equipment.store');
     Route::get('/equipment/{equipment}/edit', [EquipmentController::class, 'edit'])->name('equipment.edit');
     Route::put('/equipment/{equipment}', [EquipmentController::class, 'update'])->name('equipment.update');
+    Route::post('/equipment/{equipment}/toggle-hide', [EquipmentController::class, 'toggleVisibility'])->name('equipment.toggle-hide');
 
     Route::post('/equipment/{equipment}/repairs', [RepairController::class, 'store'])->name('repairs.store');
     Route::put('/repairs/{repair}', [RepairController::class, 'update'])->name('repairs.update');

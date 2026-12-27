@@ -43,7 +43,7 @@ class Equipment extends Model
 
         'asset_code', 'name', 'lab_id', 'responsible_id1', 'responsible_id2', 'responsible_id3', 'brand', 'model', 'serial_no',
 
-        'location', 'image', 'image_2', 'image_3', 'image_4', 'status', 'description', 'note', 'acquired_date',
+        'location', 'hide', 'image', 'image_2', 'image_3', 'image_4', 'status', 'description', 'note', 'acquired_date',
 
         'needs_calibration', 'calibration_interval_months', 'last_calibration_date',
 
@@ -81,6 +81,7 @@ class Equipment extends Model
             'calibration_notified_at' => 'date',
 
             'needs_calibration' => 'boolean',
+            'hide' => 'boolean',
 
             // 'price'                   => 'decimal:2',
 

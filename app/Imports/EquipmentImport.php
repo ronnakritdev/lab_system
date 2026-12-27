@@ -69,6 +69,7 @@ class EquipmentImport implements ToCollection, WithHeadingRow
             $updatedBy = $this->foreignKeyValue($row, 'updated_by', User::class);
 
             $equipment = Equipment::firstOrNew(['asset_code' => trim((string) $assetCode)]);
+            $hideValue = $this->hideValue($row);
 
             $equipment->fill([
                 'name' => trim((string) $name),
@@ -96,6 +97,10 @@ class EquipmentImport implements ToCollection, WithHeadingRow
                 'next_calibration_date' => $this->toDate($this->rowValue($row, ['next_calibration_date'])),
                 'calibration_notified_at' => $this->toDate($this->rowValue($row, ['calibration_notified_at'])),
             ]);
+
+            if (! $equipment->exists || $hideValue !== null) {
+                $equipment->hide = $hideValue ?? false;
+            }
 
             if ($equipment->exists) {
                 $equipment->updated_by = $updatedBy ?? $userId;
@@ -177,6 +182,27 @@ class EquipmentImport implements ToCollection, WithHeadingRow
         $normalized = mb_strtolower(trim((string) $value));
 
         return in_array($normalized, ['1', 'true', 'yes', 'y', 'ใช่'], true);
+    }
+
+    private function hideValue(Collection $row): ?bool
+    {
+        $value = $this->rowValue($row, ['hide', 'ซ่อน']);
+
+        if (blank($value)) {
+            return null;
+        }
+
+        $normalized = mb_strtolower(trim((string) $value));
+
+        if (in_array($normalized, ['1', 'true', 'yes', 'y', 'ซ่อน', 'hide'], true)) {
+            return true;
+        }
+
+        if (in_array($normalized, ['0', 'false', 'no', 'n', 'ไม่ซ่อน', 'unhide'], true)) {
+            return false;
+        }
+
+        return null;
     }
 
     private function integerValue(Collection $row, string $key): ?int

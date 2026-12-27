@@ -31,6 +31,11 @@ class EquipmentController extends Controller
     public function index(Request $request, Lab $lab)
     {
         $query = $lab->equipment()->with(['responsible1', 'responsible2', 'responsible3']);
+        $isLabAdmin = (bool) $request->user()?->isAdminOfLab($lab->id);
+
+        if (! $isLabAdmin) {
+            $query->where('hide', false);
+        }
 
         // ค้นหาชื่อเครื่องมือ / รหัส / ชื่อผู้ดูแล
         if ($q = trim((string) $request->input('q'))) {
@@ -52,7 +57,6 @@ class EquipmentController extends Controller
 
         $equipment = $query->orderBy('asset_code')->paginate(20)->withQueryString();
         $admins = $lab->admins()->orderBy('name')->get();
-        $isLabAdmin = (bool) $request->user()?->isAdminOfLab($lab->id);
 
         $requests = $isLabAdmin
             ? Borrowing::with(['equipment', 'user'])
@@ -69,6 +73,7 @@ class EquipmentController extends Controller
         $this->authorizeLab($lab->id);
         $equipment = new Equipment([
             'status' => 'available',
+            'hide' => false,
             'needs_calibration' => false,
             'calibration_remind_days' => 30,
         ]);
@@ -81,6 +86,7 @@ class EquipmentController extends Controller
         $this->authorizeLab($lab->id);
         $data = $this->fillCalibration($this->validated($request));
         $data['lab_id'] = $lab->id;
+        $data['hide'] = false;
 
         if ($request->hasFile('image')) {
             $data['image'] = $request->file('image')->store('equipment', 'public');
@@ -144,6 +150,16 @@ class EquipmentController extends Controller
         return redirect()->route('equipment.index', $equipment->lab)->with('success', 'บันทึกการแก้ไขเรียบร้อยแล้ว');
     }
 
+    public function toggleVisibility(Equipment $equipment)
+    {
+        $this->authorizeLab($equipment->lab_id);
+        $equipment->update(['hide' => ! $equipment->hide]);
+
+        $message = $equipment->hide ? 'ซ่อนเครื่องมือเรียบร้อยแล้ว' : 'ยกเลิกการซ่อนเครื่องมือเรียบร้อยแล้ว';
+
+        return back()->with('success', $message);
+    }
+
     private function validated(Request $request, ?Equipment $equipment = null): array
     {
         $data = $request->validate([
@@ -195,6 +211,8 @@ class EquipmentController extends Controller
     {
         $equipment->load('lab', 'responsible1', 'responsible2', 'responsible3', 'repairs');
         $isLabAdmin = (bool) $request->user()?->isAdminOfLab($equipment->lab_id);
+
+        abort_if(! $isLabAdmin && $equipment->hide, 404);
 
         // ช่วงเวลาที่ถูกจองหรือยืมอยู่ (ไม่แสดงชื่อผู้ยืม)
         $upcoming = $equipment->borrowings()

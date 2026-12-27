@@ -58,6 +58,7 @@
       <tr class="text-nowrap">
         <th>รูป</th><th style="min-width:170px">รหัสครุภัณฑ์/<br>Serial No.</th><th>ชื่อเครื่องมือ</th><th>ยี่ห้อ / รุ่น</th>
         <th>รายละเอียด (spec)</th><th>หมายเหตุ (note)</th><th style="min-width:150px">Location</th><th style="min-width:150px">ผู้รับผิดชอบ</th><th>สถานะ</th>
+        @if($isLabAdmin)<th>ซ่อนเครื่องมือ</th>@endif
       </tr>
     </thead>
     <tbody>
@@ -85,9 +86,19 @@
           <span class="badge text-bg-{{ $item->status_color }}">{{ $item->status_label }}</span>
           @if($item->calibration_due_soon)<br><span class="badge text-bg-warning mt-1">ใกล้ครบรอบสอบเทียบ</span>@endif
         </td>
+        @if($isLabAdmin)
+          <td>
+            <form method="POST" action="{{ route('equipment.toggle-hide', $item) }}">
+              @csrf
+              <button type="submit" class="btn btn-sm {{ $item->hide ? 'btn-outline-success' : 'btn-outline-danger' }}">
+                {{ $item->hide ? 'Unhide' : 'Hide' }}
+              </button>
+            </form>
+          </td>
+        @endif
       </tr>
     @empty
-      <tr><td colspan="9" class="text-center text-muted py-4">ไม่พบรายการเครื่องมือ</td></tr>
+      <tr><td colspan="{{ $isLabAdmin ? 10 : 9 }}" class="text-center text-muted py-4">ไม่พบรายการเครื่องมือ</td></tr>
     @endforelse
     </tbody>
   </table>
