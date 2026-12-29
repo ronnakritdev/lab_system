@@ -99,7 +99,7 @@ class EquipmentController extends Controller
 
     public function edit(Equipment $equipment)
     {
-        $this->authorizeLab($equipment->lab_id);
+        $this->authorizeEquipmentResponsible($equipment);
         $equipment->load('repairs.recorder', 'lab');
 
         return view('equipment.form', [
@@ -109,7 +109,7 @@ class EquipmentController extends Controller
 
     public function update(Request $request, Equipment $equipment)
     {
-        $this->authorizeLab($equipment->lab_id);
+        $this->authorizeEquipmentResponsible($equipment);
         $data = $this->fillCalibration($this->validated($request, $equipment));
 
         if ($request->hasFile('image')) {
@@ -152,7 +152,7 @@ class EquipmentController extends Controller
 
     public function toggleVisibility(Equipment $equipment)
     {
-        $this->authorizeLab($equipment->lab_id);
+        $this->authorizeEquipmentResponsible($equipment);
         $equipment->update(['hide' => ! $equipment->hide]);
 
         $message = $equipment->hide ? 'ซ่อนเครื่องมือเรียบร้อยแล้ว' : 'ยกเลิกการซ่อนเครื่องมือเรียบร้อยแล้ว';
@@ -211,6 +211,10 @@ class EquipmentController extends Controller
     {
         $equipment->load('lab', 'responsible1', 'responsible2', 'responsible3', 'repairs');
         $isLabAdmin = (bool) $request->user()?->isAdminOfLab($equipment->lab_id);
+        $user = $request->user();
+        $canEditEquipment = $user !== null
+            && $user->isAdminOfLab($equipment->lab_id)
+            && in_array((int) $user->id, $equipment->responsibleIds(), true);
 
         abort_if(! $isLabAdmin && $equipment->hide, 404);
 
@@ -231,6 +235,19 @@ class EquipmentController extends Controller
                 ->first();
         }
 
-        return view('equipment.show', compact('equipment', 'isLabAdmin', 'upcoming', 'latestBorrowing'));
+        return view('equipment.show', compact('equipment', 'isLabAdmin', 'canEditEquipment', 'upcoming', 'latestBorrowing'));
+    }
+
+    private function authorizeEquipmentResponsible(Equipment $equipment): void
+    {
+        $user = auth()->user();
+
+        abort_unless(
+            $user !== null
+                && $user->isAdminOfLab($equipment->lab_id)
+                && in_array((int) $user->id, $equipment->responsibleIds(), true),
+            403,
+            'เฉพาะผู้รับผิดชอบเครื่องมือเท่านั้น'
+        );
     }
 }

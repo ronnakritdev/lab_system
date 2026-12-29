@@ -88,12 +88,14 @@
         </td>
         @if($isLabAdmin)
           <td>
-            <form method="POST" action="{{ route('equipment.toggle-hide', $item) }}">
-              @csrf
-              <button type="submit" class="btn btn-sm {{ $item->hide ? 'btn-outline-success' : 'btn-outline-danger' }}">
-                {{ $item->hide ? 'Unhide' : 'Hide' }}
-              </button>
-            </form>
+            @if(in_array((int) auth()->id(), $item->responsibleIds(), true))
+              <form method="POST" action="{{ route('equipment.toggle-hide', $item) }}">
+                @csrf
+                <button type="submit" class="btn btn-sm {{ $item->hide ? 'btn-outline-success' : 'btn-outline-danger' }}">
+                  {{ $item->hide ? 'Unhide' : 'Hide' }}
+                </button>
+              </form>
+            @endif
           </td>
         @endif
       </tr>

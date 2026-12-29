@@ -21,7 +21,15 @@
     </div>
     @if($isLabAdmin)
       <div class="d-flex gap-2 mt-3">
-        <a href="{{ route('equipment.edit', $equipment) }}" class="btn btn-warning btn-sm">Edit</a>
+        @if($canEditEquipment)
+          <a href="{{ route('equipment.edit', $equipment) }}" class="btn btn-warning btn-sm">Edit</a>
+          <form method="POST" action="{{ route('equipment.toggle-hide', $equipment) }}">
+            @csrf
+            <button type="submit" class="btn btn-sm {{ $equipment->hide ? 'btn-outline-success' : 'btn-outline-danger' }}">
+              {{ $equipment->hide ? 'Unhide' : 'Hide' }}
+            </button>
+          </form>
+        @endif
         <a href="{{ route('qr.single', $equipment) }}" class="btn btn-outline-dark btn-sm">ดาวน์โหลด QR</a>
       </div>
     @endif

@@ -40,6 +40,7 @@ class EquipmentAuditTest extends TestCase
             'asset_code' => 'AUDIT-002',
             'name' => 'Old Name',
             'lab_id' => $lab->id,
+            'responsible_id1' => $admin->id,
             'status' => 'available',
             'needs_calibration' => false,
             'calibration_interval_months' => 0,
@@ -60,6 +61,46 @@ class EquipmentAuditTest extends TestCase
             'name' => 'Updated Name',
             'updated_by' => $admin->id,
         ]);
+    }
+
+    public function test_non_responsible_lab_admin_cannot_see_or_use_edit_route(): void
+    {
+        [$lab, $responsible] = $this->createLabAndAdmin();
+        $equipment = Equipment::create([
+            'asset_code' => 'AUDIT-003',
+            'name' => 'Restricted Equipment',
+            'lab_id' => $lab->id,
+            'responsible_id1' => $responsible->id,
+            'status' => 'available',
+            'needs_calibration' => false,
+            'calibration_interval_months' => 0,
+        ]);
+        $otherAdmin = User::create([
+            'name' => 'Other Lab Admin',
+            'employee_id' => 'AUDIT-OTHER-ADMIN',
+            'password' => 'password',
+            'role' => 'admin',
+            'lab_id' => $lab->id,
+        ]);
+
+        $this->actingAs($otherAdmin)
+            ->get(route('equipment.show', $equipment))
+            ->assertOk()
+            ->assertDontSee('href="'.route('equipment.edit', $equipment).'"', false);
+
+        $this->actingAs($otherAdmin)
+            ->get(route('equipment.edit', $equipment))
+            ->assertForbidden();
+
+        $this->actingAs($otherAdmin)
+            ->put(route('equipment.update', $equipment), [
+                'asset_code' => 'AUDIT-003',
+                'name' => 'Forbidden Update',
+                'status' => 'available',
+                'needs_calibration' => '0',
+                'calibration_interval_months' => '0',
+            ])
+            ->assertForbidden();
     }
 
     public function test_import_records_creator_and_updater_separately(): void

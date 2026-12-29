@@ -34,7 +34,12 @@ class EquipmentVisibilityTest extends TestCase
     public function test_admin_can_hide_and_unhide_equipment(): void
     {
         [$lab, $admin] = $this->createLabAndAdmin();
-        $equipment = $this->createEquipment($lab);
+        $equipment = $this->createEquipment($lab, responsibleId: $admin->id);
+
+        $this->actingAs($admin)
+            ->get(route('equipment.show', $equipment))
+            ->assertOk()
+            ->assertSee('action="'.route('equipment.toggle-hide', $equipment).'"', false);
 
         $hideResponse = $this->actingAs($admin)->post(route('equipment.toggle-hide', $equipment));
 
@@ -74,8 +79,8 @@ class EquipmentVisibilityTest extends TestCase
     public function test_admin_sees_hidden_equipment_and_toggle_buttons(): void
     {
         [$lab, $admin] = $this->createLabAndAdmin();
-        $visible = $this->createEquipment($lab, 'VISIBLE-002', 'Visible Equipment');
-        $hidden = $this->createEquipment($lab, 'HIDDEN-002', 'Hidden Equipment', true);
+        $visible = $this->createEquipment($lab, 'VISIBLE-002', 'Visible Equipment', responsibleId: $admin->id);
+        $hidden = $this->createEquipment($lab, 'HIDDEN-002', 'Hidden Equipment', true, $admin->id);
 
         $response = $this->actingAs($admin)->get(route('equipment.index', $lab));
 
@@ -109,6 +114,28 @@ class EquipmentVisibilityTest extends TestCase
         $this->assertDatabaseHas('equipment', ['id' => $equipment->id, 'hide' => 0]);
     }
 
+    public function test_same_lab_non_responsible_admin_cannot_see_or_use_toggle_hide(): void
+    {
+        [$lab, $responsible] = $this->createLabAndAdmin();
+        $equipment = $this->createEquipment($lab, responsibleId: $responsible->id);
+        $otherAdmin = User::create([
+            'name' => 'Other Admin',
+            'employee_id' => 'OTHER-ADMIN',
+            'password' => 'password',
+            'role' => 'admin',
+            'lab_id' => $lab->id,
+        ]);
+
+        $this->actingAs($otherAdmin)
+            ->get(route('equipment.show', $equipment))
+            ->assertOk()
+            ->assertDontSee('action="'.route('equipment.toggle-hide', $equipment).'"', false);
+
+        $this->actingAs($otherAdmin)
+            ->post(route('equipment.toggle-hide', $equipment))
+            ->assertForbidden();
+    }
+
     private function createLabAndAdmin(): array
     {
         $lab = Lab::create([
@@ -132,6 +159,7 @@ class EquipmentVisibilityTest extends TestCase
         string $assetCode = 'VISIBILITY-EXISTING',
         string $name = 'Existing Equipment',
         bool $hide = false,
+        ?int $responsibleId = null,
     ): Equipment {
         return Equipment::create([
             'asset_code' => $assetCode,
@@ -139,6 +167,7 @@ class EquipmentVisibilityTest extends TestCase
             'lab_id' => $lab->id,
             'status' => 'available',
             'hide' => $hide,
+            'responsible_id1' => $responsibleId,
         ]);
     }
 }
