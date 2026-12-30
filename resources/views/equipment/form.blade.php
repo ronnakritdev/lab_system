@@ -127,58 +127,110 @@
 </form>
 
 @if($editing)
+@php($repairs = $equipment->repairs->sortBy('id'))
 <div class="card shadow-sm">
   <div class="card-header fw-semibold">ประวัติการซ่อม</div>
   <div class="card-body">
     <form method="POST" action="{{ route('repairs.store', $equipment) }}" class="row g-2 mb-4">@csrf
-      <div class="col-md-2"><input type="date" name="report_date" class="form-control" value="{{ today()->format('Y-m-d') }}" required></div>
-      <div class="col-md-4"><input name="issue" class="form-control" placeholder="อาการเสีย / ปัญหา *" required></div>
-      <div class="col-md-3"><input name="vendor" class="form-control" placeholder="ผู้ซ่อม / บริษัท"></div>
-      <div class="col-md-3">
-        <select name="status" class="form-select">
-          @foreach(\App\Models\Repair::STATUSES as $k => $v)<option value="{{ $k }}">{{ $v }}</option>@endforeach
-        </select>
-      </div>
-      <div class="col-md-5"><input name="action_taken" class="form-control" placeholder="การดำเนินการแก้ไข"></div>
-      <div class="col-md-2"><input type="number" step="0.01" name="cost" class="form-control" placeholder="ค่าใช้จ่าย"></div>
-      <div class="col-md-2"><input type="date" name="fixed_date" class="form-control" title="วันที่ซ่อมเสร็จ"></div>
-      <div class="col-md-3 form-check pt-2 ms-2">
-        <input type="checkbox" name="set_repair_status" value="1" id="srs" class="form-check-input" checked>
-        <label for="srs" class="form-check-label">เปลี่ยนสถานะเป็น "ส่งซ่อม"</label>
-      </div>
-      <div class="col-12"><button class="btn btn-sm btn-success">+ บันทึกประวัติซ่อม</button></div>
+      <div class="col-md-1"><label class="form-label"><b>แจ้งซ่อม</b></label></div>
+      <div class="col-md-9"><input name="issue" class="form-control" placeholder="อาการเสีย / ปัญหา *" required></div>
+      <div class="col-md-2"><button class="btn btn-sm btn-success">บันทึกใบแจ้งซ่อม</button></div>
     </form>
 
     <div class="table-responsive">
       <table class="table table-sm align-middle">
-        <thead class="table-light"><tr><th>วันที่แจ้ง</th><th>ปัญหา</th><th>การแก้ไข</th><th>ผู้ซ่อม</th><th>ผู้บันทึก</th><th>อัปเดตสถานะ</th></tr></thead>
+        <thead class="table-light"><tr><th>รายการที่</th><th>วันที่แจ้ง</th><th>ปัญหา</th><th>ผู้ซ่อม</th><th>วันที่เริ่มซ่อม</th><th>การแก้ไข</th><th>วันที่ซ่อมเสร็จ</th><th>การรับประกัน</th><th>อัปเดตสถานะ</th></tr></thead>
         <tbody>
-        @forelse($equipment->repairs as $rp)
+        @forelse($repairs as $rp)
           <tr>
+            <td>{{ $rp->id }}</td>
             <td>{{ $rp->report_date->format('d/m/Y') }}</td>
-            <td>{{ $rp->issue }}</td>
-            <td>{{ $rp->action_taken }}</td>
-            <td>{{ $rp->vendor }}</td>
-            <td>{{ $rp->recorder?->name }}</td>
+            <td style="max-width:150px">{{ $rp->issue }}</td>
+            <td>{{ $rp->vendor ?: '-' }}</td>
+            <td>{{ $rp->start_fix_date?->format('d/m/Y') ?? '-' }}</td>
+            <td style="max-width:150px">{{ $rp->action_taken }}</td>
+            <td>{{ $rp->fixed_date?->format('d/m/Y') ?? '-' }}</td>
+            <td>{{ $rp->warranty_data }}</td>
             <td>
-              <form method="POST" action="{{ route('repairs.update', $rp) }}" class="d-flex flex-wrap gap-1">@csrf @method('PUT')
-                <select name="status" class="form-select form-select-sm w-auto">
-                  @foreach(\App\Models\Repair::STATUSES as $k => $v)<option value="{{ $k }}" @selected($rp->status === $k)>{{ $v }}</option>@endforeach
-                </select>
-                <input type="date" name="fixed_date" class="form-control form-control-sm w-auto" value="{{ $rp->fixed_date?->format('Y-m-d') }}">
-                <input type="number" step="0.01" name="cost" class="form-control form-control-sm" style="width:100px" value="{{ $rp->cost }}" placeholder="บาท">
-                <label class="small"><input type="checkbox" name="set_available" value="1"> คืนสถานะยืมได้</label>
-                <button class="btn btn-sm btn-outline-primary">บันทึก</button>
-              </form>
+              <span class="badge text-bg-secondary">{{ \App\Models\Repair::STATUSES[$rp->status] }}</span>
+              <button type="button" class="btn btn-sm btn-outline-primary ms-1" data-bs-toggle="modal"
+                      data-bs-target="#editRepairModal-{{ $rp->id }}">
+                แก้ไขข้อมูลใบแจ้งซ่อม
+              </button>
             </td>
           </tr>
         @empty
-          <tr><td colspan="6" class="text-muted text-center">ยังไม่มีประวัติการซ่อม</td></tr>
+          <tr><td colspan="8" class="text-muted text-center">ยังไม่มีประวัติการซ่อม</td></tr>
         @endforelse
         </tbody>
       </table>
     </div>
   </div>
 </div>
+
+@foreach($repairs as $rp)
+<div class="modal fade" id="editRepairModal-{{ $rp->id }}" tabindex="-1"
+     aria-labelledby="editRepairModalTitle-{{ $rp->id }}" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <form method="POST" action="{{ route('repairs.update', $rp) }}" class="modal-content">@csrf @method('PUT')
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="editRepairModalTitle-{{ $rp->id }}">แก้ไขข้อมูลใบแจ้งซ่อมที่ {{ $rp->id }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label">วันที่แจ้ง *</label>
+            <input type="date" name="report_date" class="form-control"
+                   value="{{ $rp->report_date->format('Y-m-d') }}" required>
+          </div>
+          <div class="col-md-8">
+            <label class="form-label">ปัญหา / อาการเสีย *</label>
+            <textarea name="issue" rows="2" class="form-control" required>{{ $rp->issue }}</textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">วันที่เริ่มซ่อม</label>
+            <input type="date" name="start_fix_date" class="form-control"
+                   value="{{ $rp->start_fix_date?->format('Y-m-d') }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">ผู้ซ่อม / บริษัท</label>
+            <input name="vendor" class="form-control" value="{{ $rp->vendor }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">วันที่ซ่อมเสร็จ</label>
+            <input type="date" name="fixed_date" class="form-control"
+                   value="{{ $rp->fixed_date?->format('Y-m-d') }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">การแก้ไข</label>
+            <textarea name="action_taken" rows="3" class="form-control">{{ $rp->action_taken }}</textarea>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label">ข้อมูลการรับประกันหลังซ่อม</label>
+            <textarea name="warranty_data" rows="3" class="form-control">{{ $rp->warranty_data }}</textarea>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">ค่าใช้จ่าย</label>
+            <input type="number" step="0.01" min="0" name="cost" class="form-control" value="{{ $rp->cost }}">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label">สถานะ *</label>
+            <select name="status" class="form-select" required>
+              @foreach(\App\Models\Repair::STATUSES as $key => $label)
+                <option value="{{ $key }}" @selected($rp->status === $key)>{{ $label }}</option>
+              @endforeach
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary">บันทึก</button>
+      </div>
+    </form>
+  </div>
+</div>
+@endforeach
 @endif
 @endsection

@@ -94,15 +94,19 @@
           </tr>
           <tr>
             <th>วันที่ยืม</th>
-            <td>{{ $latestBorrowing->start_at?->format('d/m/Y H:i') }}</td>
+            <td>{{ $latestBorrowing->start_at?->format('d/m/Y H:i')}} &emsp;&emsp;&emsp;<b>กำหนดคืน</b>&emsp;&emsp;{{ $latestBorrowing->end_at?->format('d/m/Y H:i') }}</td>
           </tr>
           <tr>
-            <th>กำหนดคืน</th>
-            <td>{{ $latestBorrowing->end_at?->format('d/m/Y H:i') }}</td>
+            <th>วันที่รับของ</th>
+            <td>{{ $latestBorrowing->picked_up_at?->format('d/m/Y H:i') }} &emsp;&emsp;&emsp;<b>วันที่คืน</b>&emsp;&emsp;&emsp;{{ $latestBorrowing->returned_at?->format('d/m/Y H:i') }}</td>
           </tr>
           <tr>
             <th>สถานะ</th>
-            <td>{{ $latestBorrowing->status }}</td>
+            <td>{{ $latestBorrowing->status }}&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&emsp;&ensp;<b>สภาพ</b>&emsp;&emsp;&emsp;&ensp;{{ $latestBorrowing->return_condition ?? '-' }}</td>
+          </tr>
+          <tr>
+            <th>หมายเหตุ</th>
+            <td>{{ $latestBorrowing->notes ?? '-' }}</td>
           </tr>
         </table>
       @else
@@ -191,12 +195,24 @@ document.getElementById('equipmentImageModal').addEventListener('show.bs.modal',
 </script>
 @endpush
 
-@if($isLabAdmin && $equipment->repairs->isNotEmpty())
-  <div class="card shadow-sm mt-4"><div class="card-header fw-semibold">ประวัติการซ่อมล่าสุด</div>
+ {{-- ประวัติการซ่อม {{ $rp->report_date->format('d/m/Y') }} --}}
+@if( $equipment->repairs->isNotEmpty())
+  @php($repairs = $equipment->repairs->sortBy('id'))
+  <div class="card shadow-sm mt-4"><div class="card-header fw-semibold">ประวัติการซ่อม</div>
     <ul class="list-group list-group-flush">
-      @foreach($equipment->repairs->take(5) as $rp)
-        <li class="list-group-item small">{{ $rp->report_date->format('d/m/Y') }} — {{ $rp->issue }}
-          <span class="badge text-bg-secondary">{{ \App\Models\Repair::STATUSES[$rp->status] }}</span></li>
+      @foreach($repairs as $rp)
+        <li class="list-group-item small"> 
+          {{ $rp->id }}.&ensp;
+          <span class="badge text-bg-secondary">สถานะ: &ensp;{{ \App\Models\Repair::STATUSES[$rp->status] }} &ensp; </span>
+           &ensp; <b>แจ้งซ่อม:</b>{{ $rp->report_date->format('d/m/Y') }}
+           &emsp;<b>อาการเสีย:</b> &ensp;{{ $rp->issue }} 
+           &emsp; <b>วันที่เริ่มซ่อม:</b> &ensp;{{ $rp->start_fix_date?->format('d/m/Y') ?: '-' }}
+           &emsp; <b>ซ่อมโดย:</b> &ensp;{{ $rp->vendor ?: '-' }} 
+           &emsp;<b>วันที่ซ่อมเสร็จ:</b> &ensp;{{ $rp->fixed_date?->format('d/m/Y') ?: '-' }}
+           &emsp; <b>การแก้ไข:</b> &ensp;{{ $rp->action_taken ?: '-' }}
+           &emsp; <b>การรับประกันหลังซ่อม:</b> &ensp;{{ $rp->warranty_data ?: '-' }}
+        </li>
+
       @endforeach
     </ul>
   </div>

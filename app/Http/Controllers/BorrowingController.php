@@ -119,6 +119,7 @@ class BorrowingController extends Controller
     public function pickup(Borrowing $borrowing)
     {
         $this->authorizeLab($borrowing->equipment->lab_id);
+        $this->authorizeApprovingAdmin($borrowing);
         if ($borrowing->status !== 'approved') {
             return back()->with('error', 'รายการนี้ยังไม่ได้รับการอนุมัติ');
         }
@@ -137,6 +138,7 @@ class BorrowingController extends Controller
     {
         $equipment = $borrowing->equipment;
         $this->authorizeLab($equipment->lab_id);
+        $this->authorizeApprovingAdmin($borrowing);
         if ($borrowing->status !== 'borrowed') {
             return back()->with('error', 'รายการนี้ไม่อยู่ในสถานะกำลังยืม');
         }
@@ -228,6 +230,16 @@ class BorrowingController extends Controller
         if ($borrowing->approver_id !== null) {
             abort_unless((int) $borrowing->approver_id === (int) auth()->id(), 403);
         }
+    }
+
+    private function authorizeApprovingAdmin(Borrowing $borrowing): void
+    {
+        abort_unless(
+            $borrowing->approved_by !== null
+                && (int) $borrowing->approved_by === (int) auth()->id(),
+            403,
+            'เฉพาะผู้อนุมัติการยืมเท่านั้น'
+        );
     }
 
     // เพิ่มฟังก์ชันนี้ไว้ล่างสุดของไฟล์

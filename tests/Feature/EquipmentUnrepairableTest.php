@@ -65,6 +65,8 @@ class EquipmentUnrepairableTest extends TestCase
         ]);
 
         $response = $this->actingAs($admin)->put(route('repairs.update', $repair), [
+            'report_date' => today()->toDateString(),
+            'issue' => 'Cannot repair',
             'status' => 'unrepairable',
             'cost' => '100',
         ]);

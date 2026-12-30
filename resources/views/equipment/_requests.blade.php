@@ -39,19 +39,21 @@
               <a href="{{ route('borrowings.pdf', $r) }}" target="_blank" class="btn btn-sm btn-outline-secondary">PDF</a>
             @endif
 
-            @if($r->status === 'approved')
-              <form method="POST" action="{{ route('borrowings.pickup', $r) }}" class="d-inline">@csrf
-                <button class="btn btn-sm btn-primary" onclick="return confirm('ยืนยันว่าผู้ยืมรับของแล้ว?')">ส่งมอบของแล้ว</button>
-              </form>
-            @elseif($r->status === 'borrowed')
-              <form method="POST" action="{{ route('borrowings.return', $r) }}" class="d-inline-flex gap-1 mt-1">@csrf
-                <select name="return_condition" class="form-select form-select-sm" required>
-                  <option value="normal">สภาพปกติ</option>
-                  <option value="damaged">ชำรุด</option>
-                </select>
-                <input name="return_note" class="form-control form-control-sm" placeholder="หมายเหตุ">
-                <button class="btn btn-sm btn-dark text-nowrap" onclick="return confirm('ยืนยันรับคืน?')">รับคืน</button>
-              </form>
+            @if($r->approved_by !== null && (int) $r->approved_by === (int) auth()->id())
+              @if($r->status === 'approved')
+                <form method="POST" action="{{ route('borrowings.pickup', $r) }}" class="d-inline">@csrf
+                  <button class="btn btn-sm btn-primary" onclick="return confirm('ยืนยันว่าผู้ยืมรับของแล้ว?')">ส่งมอบของแล้ว</button>
+                </form>
+              @elseif($r->status === 'borrowed')
+                <form method="POST" action="{{ route('borrowings.return', $r) }}" class="d-inline-flex gap-1 mt-1">@csrf
+                  <select name="return_condition" class="form-select form-select-sm" required>
+                    <option value="normal">สภาพปกติ</option>
+                    <option value="damaged">ชำรุด</option>
+                  </select>
+                  <input name="return_note" class="form-control form-control-sm" placeholder="หมายเหตุ">
+                  <button class="btn btn-sm btn-dark text-nowrap" onclick="return confirm('ยืนยันรับคืน?')">รับคืน</button>
+                </form>
+              @endif
             @endif
           </td>
         </tr>

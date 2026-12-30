@@ -103,6 +103,96 @@ class MultipleResponsibleApproverTest extends TestCase
         ]);
     }
 
+    public function test_only_the_approving_admin_can_pickup_and_return(): void
+    {
+        [$lab, $admins] = $this->createLabAndAdmins();
+        $equipment = $this->createEquipment($lab, $admins);
+        $borrower = $this->createBorrower($lab);
+        $borrowing = Borrowing::create([
+            'equipment_id' => $equipment->id,
+            'user_id' => $borrower->id,
+            'start_at' => now()->addDay(),
+            'end_at' => now()->addDays(2),
+            'purpose' => 'ทดสอบสิทธิส่งมอบและรับคืน',
+            'status' => 'approved',
+            'approver_id' => $admins[1]->id,
+            'approved_by' => $admins[1]->id,
+            'approved_at' => now(),
+            'borrow_no' => 'BR-TEST-002',
+        ]);
+
+        $this->actingAs($admins[0])
+            ->post(route('borrowings.pickup', $borrowing))
+            ->assertForbidden();
+
+        $this->actingAs($admins[1])
+            ->post(route('borrowings.pickup', $borrowing))
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('borrowings', [
+            'id' => $borrowing->id,
+            'status' => 'borrowed',
+            'handed_over_by' => $admins[1]->id,
+        ]);
+
+        $this->actingAs($admins[0])
+            ->post(route('borrowings.return', $borrowing), ['return_condition' => 'normal'])
+            ->assertForbidden();
+
+        $this->actingAs($admins[1])
+            ->post(route('borrowings.return', $borrowing), ['return_condition' => 'normal'])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('borrowings', [
+            'id' => $borrowing->id,
+            'status' => 'returned',
+            'received_back_by' => $admins[1]->id,
+        ]);
+    }
+
+    public function test_other_admin_cannot_see_pickup_or_return_buttons(): void
+    {
+        [$lab, $admins] = $this->createLabAndAdmins();
+        $equipment = $this->createEquipment($lab, $admins);
+        $borrower = $this->createBorrower($lab);
+        $approved = Borrowing::create([
+            'equipment_id' => $equipment->id,
+            'user_id' => $borrower->id,
+            'start_at' => now()->addDay(),
+            'end_at' => now()->addDays(2),
+            'purpose' => 'รายการรอส่งมอบ',
+            'status' => 'approved',
+            'approver_id' => $admins[1]->id,
+            'approved_by' => $admins[1]->id,
+            'approved_at' => now(),
+            'borrow_no' => 'BR-TEST-003',
+        ]);
+        $borrowed = Borrowing::create([
+            'equipment_id' => $equipment->id,
+            'user_id' => $borrower->id,
+            'start_at' => now()->addDays(5),
+            'end_at' => now()->addDays(6),
+            'purpose' => 'รายการรอรับคืน',
+            'status' => 'borrowed',
+            'approver_id' => $admins[1]->id,
+            'approved_by' => $admins[1]->id,
+            'approved_at' => now(),
+            'borrow_no' => 'BR-TEST-004',
+        ]);
+
+        $this->actingAs($admins[0])
+            ->get(route('equipment.index', $lab))
+            ->assertOk()
+            ->assertDontSee('action="'.route('borrowings.pickup', $approved).'"', false)
+            ->assertDontSee('action="'.route('borrowings.return', $borrowed).'"', false);
+
+        $this->actingAs($admins[1])
+            ->get(route('equipment.index', $lab))
+            ->assertOk()
+            ->assertSee('action="'.route('borrowings.pickup', $approved).'"', false)
+            ->assertSee('action="'.route('borrowings.return', $borrowed).'"', false);
+    }
+
     public function test_equipment_actions_are_only_available_on_the_detail_page(): void
     {
         [$lab, $admins] = $this->createLabAndAdmins();

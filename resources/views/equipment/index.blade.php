@@ -68,7 +68,7 @@
         {{--<td class="text-nowrap">{{ $item->asset_code }}{{ $item->serial_no ? ' / ' . $item->serial_no : '' }}</td>--}}
         {{--<td>{{ $item->asset_code }}{{ $item->serial_no ? ' / ' . $item->serial_no : '' }}</td>--}}
         <td>{{ $item->asset_code }}<br>{{ $item->serial_no }}</td>
-        <td><a href="{{ route('equipment.show', $item) }}">{{ $item->name }}</a></td>
+        <td style="max-width:180px" ><a href="{{ route('equipment.show', $item) }}">{{ $item->name }}</a></td>
         {{--<td>{{ $item->brand }}{{ $item->model ? ' / ' . $item->model : '' }}</td>--}}
         <td>{{ $item->brand }}<br>{{ $item->model }}</td>
         <td>{{ $item->description }}</td>
